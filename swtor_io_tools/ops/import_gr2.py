@@ -38,6 +38,7 @@ from mathutils import Color, Matrix, Vector
 
 from .import_gr2_armature import build_armature
 from .process_materials import apply_materials_by_name_after_import
+from ..utils import file_drop
 from ..types.gr2 import Granny2
 from ..utils.binary import ArrayBuffer, DataView
 from ..utils.file_browser import is_file_call, remember_folder
@@ -85,6 +86,7 @@ class ImportGR2(Operator):
         name="File Path",
         description="File path used for importing the GR2 file",
         type=OperatorFileListElement,
+        options={'HIDDEN', 'SKIP_SAVE'},
     )
     
     filter_glob: StringProperty(
@@ -185,10 +187,10 @@ class ImportGR2(Operator):
         self.job_results_rich       = False
         self.job_results_accumulate = False
 
-        # Handling of filepath in case of being
-        # filled as a param in an external call. (After an import it holds
-        # just the folder, so the File Browser reopens there: see
-        # remember_folder().)
+        # load our usual settings first so we can tweak them for this import
+        # without having to change the defaults in the add-on preferences
+        if file_drop.is_drop(self, event):
+            return file_drop.show_options(self, context)
         if is_file_call(self.filepath):
             return self.execute(context)
         context.window_manager.fileselect_add(self)
@@ -197,10 +199,10 @@ class ImportGR2(Operator):
 
     def draw(self, context):
         layout = self.layout
-        layout.use_property_split = True
+        layout.use_property_split = bool(context.area and context.area.type == 'FILE_BROWSER')
         layout.use_property_decorate = False
 
-        header, body = layout.panel("SWTOR_IO_GR2_options", default_closed=False)
+        header, body = file_drop.option_group(layout, context, "SWTOR_IO_GR2_options", default_closed=False)
         header.label(text="Import Options")
         if body:
             body.prop(self, "apply_materials_by_name")
@@ -209,14 +211,14 @@ class ImportGR2(Operator):
 
         # Rarely needed, so a sub-panel that starts collapsed.
         # body is None while the sub-panel is collapsed.
-        header, body = layout.panel("SWTOR_IO_GR2_advanced", default_closed=True)
+        header, body = file_drop.option_group(layout, context, "SWTOR_IO_GR2_advanced", default_closed=True)
         header.label(text="Import Advanced Options")
         if body:
             body.prop(self, "create_bone_mask_groups")
 
         # Not recommended for modding, so a sub-panel that starts collapsed.
         # Keep this one last.
-        header, body = layout.panel("SWTOR_IO_GR2_transform", default_closed=True)
+        header, body = file_drop.option_group(layout, context, "SWTOR_IO_GR2_transform", default_closed=True)
         header.label(text="Import Axis & Scale")
         if body:
             body.prop(self, "apply_axis_conversion")

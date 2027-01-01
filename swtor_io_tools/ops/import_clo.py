@@ -88,6 +88,7 @@ from bpy.props import BoolProperty, CollectionProperty, EnumProperty, StringProp
 from bpy.types import Context, Event, Object, Operator, OperatorFileListElement
 from bpy_extras.io_utils import ImportHelper
 
+from ..utils import file_drop
 from ..types.clo import Cloth
 from ..utils.binary import ArrayBuffer, DataView
 
@@ -118,6 +119,7 @@ class ImportCLO(Operator, ImportHelper):
         name="File Path",
         description="File path used for importing the CLO file",
         type=OperatorFileListElement,
+        options={'HIDDEN', 'SKIP_SAVE'},
     )
     filter_glob: StringProperty(
         default="*.clo",
@@ -242,6 +244,10 @@ class ImportCLO(Operator, ImportHelper):
         """
         if self.armature_name and (self.filepath or self.files):
             return self.execute(context)
+        # let scripts targeting a named armature carry on as usual above
+        # when we drop a clo we still need to choose between rig and physics
+        if file_drop.is_drop(self, event):
+            return file_drop.show_options(self, context)
         return super().invoke(context, event)
 
     def execute(self, context):

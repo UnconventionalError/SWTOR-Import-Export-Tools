@@ -140,6 +140,14 @@ class Prefs(bpy.types.AddonPreferences):
         default=False,
     )
 
+    # keep the list tucked away until someone wants to see the contributors
+    show_credits: bpy.props.BoolProperty(
+        name="Credits",
+        description="Show the people who contributed to SWTOR IO Tools",
+        default=False,
+        options={'SKIP_SAVE'},
+    )
+
     # UI ----------------------------------------
     
     def draw(self, context):        
@@ -190,6 +198,14 @@ class Prefs(bpy.types.AddonPreferences):
         boxcol.label()
         boxcol.label(text="The Animation and Character Importers")
         boxcol.label(text="use all the applicable .gr2 Object settings.")
+
+        # use the full width below the import settings so longer names have room
+        credits = layout.box()
+        credits.prop(self, "show_credits", emboss=False,
+                     icon='TRIA_DOWN' if self.show_credits else 'TRIA_RIGHT')
+        if self.show_credits:
+            # add a label per contributor here when the final list is ready
+            credits.label(text="Placeholder with love Aly")
 
 
 

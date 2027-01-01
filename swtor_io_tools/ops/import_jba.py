@@ -201,6 +201,7 @@ from bpy.props import BoolProperty, CollectionProperty, EnumProperty, FloatPrope
 from bpy.types import Context, Object, Operator, OperatorFileListElement
 from mathutils import Matrix, Quaternion, Vector
 
+from ..utils import file_drop
 from ..types.jba import JBAError, JointBoneAnimation, read_jba
 from ..types.mph import BONES_FROM_DATA, BONES_FROM_LIBRARY, BONES_INFERRED, MPH_ANIM_LIBRARY_FILE, find_bone_name_candidates
 from ..types.aam import ActionList, read_action_list
@@ -281,6 +282,7 @@ class ImportJBA(Operator):
         name="File Path",
         description="File path used for importing the JBA file",
         type=OperatorFileListElement,
+        options={'HIDDEN', 'SKIP_SAVE'},
     )
 
     filter_glob: StringProperty(
@@ -385,8 +387,12 @@ class ImportJBA(Operator):
         self.scale_animation = prefs.gr2_scale_object
         self.scale_factor = prefs.gr2_scale_factor
 
-        # A file path passed in by a script imports straight away. (After an
-        # import `filepath` holds just the folder, so the File Browser reopens there.)
+        # check for a drop first as blender can also give us a single filepath
+        if file_drop.is_drop(self, event):
+            return file_drop.show_options(self, context)
+
+        # scripts can still pass a filepath directly. a remembered folder
+        # just tells the file browser where to open next time
         if is_file_call(self.filepath):
             return self.execute(context)
         context.window_manager.fileselect_add(self)
@@ -395,11 +401,18 @@ class ImportJBA(Operator):
 
     def draw(self, context):
         layout = self.layout
-        layout.use_property_split = True
+        layout.use_property_split = bool(context.area and context.area.type == 'FILE_BROWSER')
         layout.use_property_decorate = False
 
+        if context.area and context.area.type == 'VIEW_3D':
+            target = context.active_object
+            if target and target.type == 'ARMATURE':
+                layout.label(text=target.name, icon='ARMATURE_DATA')
+            else:
+                layout.label(text="Select an armature before dropping an animation.", icon='ERROR')
+
         # body is None while a sub-panel is collapsed.
-        header, body = layout.panel("SWTOR_IO_JBA_options", default_closed=False)
+        header, body = file_drop.option_group(layout, context, "SWTOR_IO_JBA_options", default_closed=False)
         header.label(text="Import Options")
         if body:
             body.prop(self, "animation_type")
@@ -410,7 +423,7 @@ class ImportJBA(Operator):
 
         # Rarely needed, so a collapsible sub-panel that starts collapsed.
         # body is None while the sub-panel is collapsed.
-        header, body = layout.panel("SWTOR_IO_Adv_JBA_Options", default_closed=True)
+        header, body = file_drop.option_group(layout, context, "SWTOR_IO_Adv_JBA_Options", default_closed=True)
         header.label(text="Import Advanced Options")
         if body:
             
@@ -422,7 +435,7 @@ class ImportJBA(Operator):
 
         # Rarely needed, so a collapsible sub-panel that starts collapsed.
         # body is None while the sub-panel is collapsed.
-        header, body = layout.panel("SWTOR_IO_JBA_scale", default_closed=True)
+        header, body = file_drop.option_group(layout, context, "SWTOR_IO_JBA_scale", default_closed=True)
         header.label(text="Import Scale")
         if body:
             body.prop(self, "scale_animation")

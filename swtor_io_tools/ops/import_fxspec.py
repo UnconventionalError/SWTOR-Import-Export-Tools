@@ -60,6 +60,7 @@ from bpy.types import Context, Operator, OperatorFileListElement
 from bpy.props import BoolProperty, CollectionProperty, StringProperty
 from mathutils import Euler, Matrix
 
+from ..utils import file_drop
 from ..types import fxspec as fxspec_types
 from .import_gr2 import _MeshCache, _job_results_key
 from .import_gr2 import load as ImportGR2_load
@@ -697,6 +698,7 @@ class ImportFXSPEC(Operator):
         name="File Path",
         description="File path(s) used for importing the .fxspec file(s)",
         type=OperatorFileListElement,
+        options={'HIDDEN', 'SKIP_SAVE'},
     )
     filename_ext = ".fxspec"
     filter_glob: StringProperty(default="*.fxspec", options={'HIDDEN'})
@@ -751,7 +753,18 @@ class ImportFXSPEC(Operator):
     # reasoning as ImportAREA's own copy of this property.
     job_results_rich: BoolProperty(options={'HIDDEN'}, default=False)
 
+    def draw(self, context):
+        # keep the same options in the file browser and the drop dialog
+        box = self.layout.box()
+        box.label(text="Import Options")
+        box.prop(self, "fxspec_separate_collection")
+        box.prop(self, "fxspec_process_materials")
+        box.prop(self, "fxspec_import_all_empties")
+
     def invoke(self, context, event):
+        # if we've already dropped the files we only need the options
+        if file_drop.is_drop(self, event):
+            return file_drop.show_options(self, context)
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
 
